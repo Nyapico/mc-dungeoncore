@@ -1,0 +1,8 @@
+name: dungeoncore
+version: 0.1.1
+main: dungeoncore.DungeonCoreMain
+api-version: '1.21'
+commands:
+  dungeon:
+    description: ダンジョンの入場・枠の確認・強制回収
+    usage: /dungeon <enter|leave|status|reclaim>

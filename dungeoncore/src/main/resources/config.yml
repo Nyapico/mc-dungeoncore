@@ -1,0 +1,70 @@
+# dungeoncore — ダンジョンのインスタンス基盤
+#
+# 「器」だけを持つ。ダンジョンの中身（ランダム配置の生成）は別プラグインが
+# DungeonGenerationRequest を受け取って組み立てる。ここは空のワールドを用意し、
+# 枠を数え、プレイヤーを送り届け、終わったら片付けるところまでを担当する。
+#
+# 同じ jar を dh と dun* の両方に入れ、role で振る舞いを切り替える。
+
+# hub  : 入場受付。空き枠を確保してプレイヤーを node へ送る（dh に入れる）
+# node : ダンジョン実行。ワールドの生成・破棄と空き枠の維持（dun1〜dun5 に入れる）
+role: node
+
+# node のときだけ意味がある。velocity.toml の [servers] のキーと一致させること。
+# ここがズレると hub が送り先を間違え、プレイヤーが空のサーバーに落ちる。
+node-name: dun1
+
+# 退出したプレイヤーの戻り先。velocity.toml の [servers] のキー。
+hub-server: dh
+
+# この台が扱うダンジョンの種類。null なら種類を問わず受け入れる。
+# 種類ごとに台を分けたくなったときだけ設定する。
+dungeon-type: null
+
+# 常に用意しておく「生成済みで空のダンジョン」の数（ウォームスタンバイ）。
+# 0 にすると入場のたびに生成が走り、その間そのサーバー全体がラグる。
+warm-standby: 2
+
+# 1台が同時に抱えるインスタンスの上限。メモリ 5GB なら 3〜4 が目安。
+# warm-standby はこの中に含まれる。
+max-instances: 3
+
+# 枠の生存確認。node は定期的に自分の枠の heartbeat を打つ。
+# この秒数だけ途切れた枠は「落ちた台のもの」とみなして hub が回収する。
+heartbeat-timeout-seconds: 120
+
+# hub が空き枠を探す間隔 / node が後片付けを確認する間隔（tick。20 = 1秒）
+poll-interval-ticks: 20
+
+# 割り当て済みのインスタンスが無人になってから、破棄するまでの猶予（秒）。
+#
+# この時計は「hub が枠を掴んだ瞬間」から回り始める。転送が間に合わないうちに
+# 破棄されないよう、プレイヤーが着くまでの時間より十分長く取ること。
+# 短くしすぎると、入場した先のワールドが消えている。
+#
+# 空き枠（warm standby）はこの対象外。触らない。
+empty-grace-seconds: 60
+
+# 周回の記録。インスタンス 1 つ = 周回 1 つとして、開いてから閉じるまでの出来事を
+# plugins/dungeoncore/runs/YYYY-MM-DD.jsonl（日付は UTC）へ 1 行ずつ追記する。
+# 行の形は SRPG の周回の記録と同じ。node のときだけ記録する（hub にはインスタンスが無い）。
+#
+# 書き込みは非同期でまとめて行い、停止時に残りを書き切る。書けなくてもゲームは止めない。
+runlog:
+  enabled: true
+  # 溜めた行を書き出す間隔（秒）
+  flush-seconds: 5
+  # 行の server に書く名前。空なら "port-<サーバーのポート>"（dun1 なら port-25572）
+  server: ""
+
+# 枠を置く MySQL。hub と node が同じデータベースを見ること。
+#
+# ★ 検証中は必ず開発用の DB を指すこと。本番の minecraft / minecraft を
+#   指したまま動かすと、テストの枠が本番のテーブルに混ざる。
+mysql:
+  host: 127.0.0.1
+  port: 3306
+  database: dungeon_dev
+  user: dungeon
+  password: ""
+  table: dungeon_instances
